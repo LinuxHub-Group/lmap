@@ -1,6 +1,7 @@
 # lmap
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
+[![Build & Test](https://github.com/LinuxHub-Group/lmap/actions/workflows/build-test.yml/badge.svg)](https://github.com/LinuxHub-Group/lmap/actions/workflows/build-test.yml)
 
 <h3 align="center">LinuxHub's Nmap - 下一代网络扫描工具</h3>
 
@@ -39,7 +40,7 @@ lmap (LinuxHub's Nmap) 是 LinuxHub 团队开发的下一代网络扫描工具�
 - **快速扫描** - 利用 Go 语言的并发特性，实现高速网络扫描
 - **跨平台支持** - 支持 Windows、Linux、macOS 等多种操作系统
 - **易于使用** - 简洁的命令行界面，直观的参数设置
-- **高度可定制** - 支持灵活的排除规则和扫描配置
+- **高度可定制** - 支持灵活的排除规则、重试策略、输出格式和扫描配置
 - **开源免费** - 基于 GPL-3.0 许可证，完全开源
 
 ## 功能特性
@@ -49,9 +50,12 @@ lmap (LinuxHub's Nmap) 是 LinuxHub 团队开发的下一代网络扫描工具�
 - [x] 🔍 **子网解析** - 解析CIDR格式的子网并生成IP地址列表
 - [x] 📡 **ICMP监听** - 监听网络中的ICMP数据包
 - [x] 🏓 **Ping探测** - 使用ICMP协议探测主机是否在线
+- [x] 🔌 **TCP Ping** - 使用TCP连接探测主机（适用于ICMP被防火墙屏蔽的场景）
+- [x] 🔁 **重试机制** - 支持多次Ping尝试，处理ICMP丢包问题
 - [x] ⚡ **并发处理** - 支持高并发扫描，提高扫描效率
-- [x] 🚫 **排除规则** - 支持排除特定IP或子网，避免扫描不必要目标
-- [x] 📋 **详细输出** - 提供详细的扫描过程信息
+- [x] 🚫 **排除规则** - 支持排除特定IP或子网，自动排除网络地址和广播地址
+- [x] 📋 **多格式输出** - 支持 Text、CSV、JSON、YAML 四种输出格式
+- [x] 💾 **文件导出** - 将扫描结果导出到文件
 
 ## 快速开始
 
@@ -78,11 +82,11 @@ make
 go build ./cmd/lmap
 ```
 
-构建完成后，您将在项目根目录下获得 [lmap](file:///D:/works/lmap/lmap/lmap.exe) 可执行文件。
+构建完成后，您将在项目根目录下获得 `lmap` 可执行文件。
 
 ### 使用方法
 
-#### 基本扫描
+#### ICMP 扫描（默认模式）
 
 ```bash
 # 扫描单个子网
@@ -93,25 +97,76 @@ go build ./cmd/lmap
 
 # 详细输出模式
 ./lmap -subnet 192.168.1.0/24 -v
+
+# 排除特定IP或子网
+./lmap -subnet 192.168.1.0/24 -exclude 192.168.1.1
+./lmap -subnet 192.168.1.0/24 -exclude 192.168.1.1 -exclude 192.168.1.10/32
+
+# 增加重试次数（处理ICMP丢包）
+./lmap -subnet 192.168.1.0/24 -retry 3
 ```
 
-#### 排除特定IP或子网
+#### TCP Ping 扫描
+
+当目标网络屏蔽 ICMP 时，使用 TCP 连接探测：
 
 ```bash
-# 排除单个IP
-./lmap -subnet 192.168.1.0/24 -exclude 192.168.1.1
+# TCP 扫描常用端口（20个常见端口）
+./lmap -subnet 192.168.1.0/24 -tcp
 
-# 排除多个IP或子网
-./lmap -subnet 192.168.1.0/24 -exclude 192.168.1.1 -exclude 192.168.1.10/32
+# 指定端口
+./lmap -subnet 192.168.1.0/24 -tcp -ports 22,80,443
+
+# 端口范围
+./lmap -subnet 192.168.1.0/24 -tcp -ports 80-100
+
+# 自定义超时时间（毫秒）
+./lmap -subnet 192.168.1.0/24 -tcp -ports 22,80,443 -timeout 500
+```
+
+#### 输出格式
+
+```bash
+# JSON 输出
+./lmap -subnet 192.168.1.0/24 -format json
+
+# CSV 输出
+./lmap -subnet 192.168.1.0/24 -format csv
+
+# YAML 输出
+./lmap -subnet 192.168.1.0/24 -format yaml
+
+# 导出到文件
+./lmap -subnet 192.168.1.0/24 -format json -output result.json
+./lmap -subnet 192.168.1.0/24 -format csv -output result.csv
 ```
 
 #### 命令行选项
 
-| 选项 | 描述 | 示例 |
-|------|------|------|
-| `-subnet` | 要扫描的网络段，CIDR格式 (可多次指定) | `-subnet 192.168.1.0/24` |
-| `-exclude` | 要排除的IP或子网 (可多次指定) | `-exclude 192.168.1.1` |
-| `-v` | 详细输出模式 | `-v` |
+| 选项 | 描述 | 默认值 | 示例 |
+|------|------|--------|------|
+| `-subnet` | 要扫描的网络段，CIDR格式 (可多次指定) | 必填 | `-subnet 192.168.1.0/24` |
+| `-exclude` | 要排除的IP或子网 (可多次指定) | 无 | `-exclude 192.168.1.1` |
+| `-v` | 详细输出模式 | `false` | `-v` |
+| `-retry` | 每个主机的 Ping 尝试次数 | `1` | `-retry 3` |
+| `-format` | 输出格式: text, csv, json, yaml | `text` | `-format json` |
+| `-output` | 将结果写入文件 | 无 | `-output result.json` |
+| `-tcp` | 使用 TCP 连接探测（替代 ICMP） | `false` | `-tcp` |
+| `-ports` | TCP 探测端口（单端口/范围/逗号分隔） | 常用20端口 | `-ports 22,80,443` |
+| `-timeout` | TCP 连接超时时间（毫秒） | `1000` | `-timeout 500` |
+
+#### JSON 输出示例
+
+```json
+{
+  "used_ips": ["192.168.1.1", "192.168.1.100"],
+  "unused_ips": ["192.168.1.2", "192.168.1.3"],
+  "elapsed": "1.234s",
+  "total": 254,
+  "used_count": 2,
+  "free_count": 252
+}
+```
 
 ## 构建选项
 
