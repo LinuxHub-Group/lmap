@@ -25,18 +25,25 @@ import (
 )
 
 func TestPing(t *testing.T) {
-	// 使用回环地址:不依赖出站网络(GitHub Actions 禁止出站 ICMP),
-	// 也不依赖本地局域网环境
 	ip := net.ParseIP("127.0.0.1")
-	res := Ping(ip)
+	res := Ping(ip, 1)
 	got.T(t).True(res)
 }
 
 func TestPingWithInvalidIP(t *testing.T) {
-	// 测试不可达IP的情况
-	// 192.0.2.1 是 IANA 保留的 TEST-NET-1 地址,不会被真实路由响应
 	invalidIP := net.ParseIP("192.0.2.1")
-	res := Ping(invalidIP)
-	// 对于不可达IP，期望返回false
+	res := Ping(invalidIP, 1)
+	got.T(t).False(res)
+}
+
+func TestPingWithRetries(t *testing.T) {
+	ip := net.ParseIP("127.0.0.1")
+	res := Ping(ip, 3)
+	got.T(t).True(res)
+}
+
+func TestPingWithInvalidRetries(t *testing.T) {
+	ip := net.ParseIP("192.0.2.1")
+	res := Ping(ip, 0)
 	got.T(t).False(res)
 }

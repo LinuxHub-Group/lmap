@@ -34,7 +34,8 @@ const (
 // subnets: list of CIDR notation networks to scan
 // excludes: list of IPs or subnets to exclude from scanning
 // isVerbose: if true, print detailed information during scanning
-func CheckIP(subnets, excludes []string, isVerbose bool) {
+// retries: number of ping attempts per host (handles ICMP packet loss)
+func CheckIP(subnets, excludes []string, isVerbose bool, retries int) {
 	checkerGroup := &sync.WaitGroup{}
 	t := time.Now()
 
@@ -59,7 +60,7 @@ func CheckIP(subnets, excludes []string, isVerbose bool) {
 			defer checkerGroup.Done()
 			defer func() { <-semaphore }() // Release semaphore
 
-			allHosts[index].isUsed = Ping(allHosts[index].host)
+			allHosts[index].isUsed = Ping(allHosts[index].host, retries)
 			if isVerbose {
 				if allHosts[index].isUsed {
 					fmt.Println("已使用IP：", allHosts[index].host.String())

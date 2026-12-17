@@ -30,6 +30,9 @@ func main() {
 	isVerbose := false
 	flag.BoolVar(&isVerbose, "v", false, "详细输出")
 
+	retries := 1
+	flag.IntVar(&retries, "retry", 1, "每个主机的 Ping 尝试次数（处理 ICMP 丢包）")
+
 	subnets := multiArg{}
 	flag.Var(&subnets, "subnet", "要扫描的网络段，CIDR格式 (可多次指定)")
 
@@ -43,7 +46,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	lmap.CheckIP(subnets, excludes, isVerbose)
+	lmap.CheckIP(subnets, excludes, isVerbose, retries)
 }
 
 // printUsage prints the usage information for the program
