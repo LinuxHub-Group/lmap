@@ -31,18 +31,15 @@ func main() {
 	isVerbose := false
 	flag.BoolVar(&isVerbose, "v", false, "详细输出")
 
-<<<<<<< HEAD
-<<<<<<< HEAD
 	retries := 1
 	flag.IntVar(&retries, "retry", 1, "每个主机的 Ping 尝试次数（处理 ICMP 丢包）")
-=======
+
 	formatStr := "text"
 	flag.StringVar(&formatStr, "format", "text", "输出格式: text, csv, json, yaml")
 
 	outputFile := ""
 	flag.StringVar(&outputFile, "output", "", "将结果写入文件 (配合 -format 使用)")
->>>>>>> feature/issue-9-output-format
-=======
+
 	tcpMode := false
 	flag.BoolVar(&tcpMode, "tcp", false, "使用 TCP 连接探测（替代 ICMP Ping）")
 
@@ -51,7 +48,6 @@ func main() {
 
 	timeoutMs := 1000
 	flag.IntVar(&timeoutMs, "timeout", 1000, "TCP 连接超时时间（毫秒）")
->>>>>>> feature/issue-12-tcping
 
 	subnets := multiArg{}
 	flag.Var(&subnets, "subnet", "要扫描的网络段，CIDR格式 (可多次指定)")
@@ -66,19 +62,6 @@ func main() {
 		os.Exit(1)
 	}
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-	lmap.CheckIP(subnets, excludes, isVerbose, retries)
-=======
-	format, err := lmap.ParseOutputFormat(formatStr)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "错误: %v\n", err)
-		os.Exit(1)
-	}
-
-	lmap.CheckIP(subnets, excludes, isVerbose, format, outputFile)
->>>>>>> feature/issue-9-output-format
-=======
 	timeout := time.Duration(timeoutMs) * time.Millisecond
 
 	if tcpMode {
@@ -95,9 +78,13 @@ func main() {
 		}
 		lmap.CheckTCP(subnets, excludes, isVerbose, ports, timeout)
 	} else {
-		lmap.CheckIP(subnets, excludes, isVerbose)
+		format, err := lmap.ParseOutputFormat(formatStr)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "错误: %v\n", err)
+			os.Exit(1)
+		}
+		lmap.CheckIP(subnets, excludes, isVerbose, retries, format, outputFile)
 	}
->>>>>>> feature/issue-12-tcping
 }
 
 // printUsage prints the usage information for the program
@@ -117,14 +104,12 @@ func printUsage() {
 	fmt.Fprintf(os.Stderr, "  %s -subnet 192.168.1.0/24 -subnet 10.0.0.0/16\n", progName)
 	fmt.Fprintf(os.Stderr, "  %s -subnet 192.168.1.0/24 -exclude 192.168.1.1\n", progName)
 	fmt.Fprintf(os.Stderr, "  %s -subnet 192.168.1.0/24 -exclude 192.168.1.10/32 -v\n", progName)
-<<<<<<< HEAD
+	fmt.Fprintf(os.Stderr, "  %s -subnet 192.168.1.0/24 -retry 3\n", progName)
 	fmt.Fprintf(os.Stderr, "  %s -subnet 192.168.1.0/24 -format json\n", progName)
 	fmt.Fprintf(os.Stderr, "  %s -subnet 192.168.1.0/24 -format csv -output result.csv\n", progName)
-=======
 	fmt.Fprintf(os.Stderr, "  %s -subnet 192.168.1.0/24 -tcp\n", progName)
 	fmt.Fprintf(os.Stderr, "  %s -subnet 192.168.1.0/24 -tcp -ports 22,80,443\n", progName)
 	fmt.Fprintf(os.Stderr, "  %s -subnet 192.168.1.0/24 -tcp -ports 80-100 -timeout 500\n", progName)
->>>>>>> feature/issue-12-tcping
 }
 
 // multiArg implements the flag.Value interface for collecting multiple string values

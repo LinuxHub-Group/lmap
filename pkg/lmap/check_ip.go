@@ -30,18 +30,14 @@ const (
 	MAX_CONCURRENT_PINGS = 100
 )
 
-// CheckIP scans the given subnets for active hosts
+// CheckIP scans the given subnets for active hosts using ICMP ping
 // subnets: list of CIDR notation networks to scan
 // excludes: list of IPs or subnets to exclude from scanning
 // isVerbose: if true, print detailed information during scanning
-<<<<<<< HEAD
 // retries: number of ping attempts per host (handles ICMP packet loss)
-func CheckIP(subnets, excludes []string, isVerbose bool, retries int) {
-=======
 // format: output format (text, csv, json, yaml)
 // outputFile: optional file path to write results to (empty = stdout only)
-func CheckIP(subnets, excludes []string, isVerbose bool, format OutputFormat, outputFile string) {
->>>>>>> feature/issue-9-output-format
+func CheckIP(subnets, excludes []string, isVerbose bool, retries int, format OutputFormat, outputFile string) {
 	checkerGroup := &sync.WaitGroup{}
 	t := time.Now()
 
@@ -80,7 +76,6 @@ func CheckIP(subnets, excludes []string, isVerbose bool, format OutputFormat, ou
 	elapsed := time.Since(t)
 	_, _ = fmt.Fprintln(os.Stderr, "IP扫描完成,耗时", elapsed)
 
-<<<<<<< HEAD
 	if outputFile != "" {
 		if err := WriteOutputFile(outputFile, allHosts, elapsed, format); err != nil {
 			_, _ = fmt.Fprintf(os.Stderr, "Error writing output file: %v\n", err)
@@ -91,7 +86,9 @@ func CheckIP(subnets, excludes []string, isVerbose bool, format OutputFormat, ou
 
 	if err := FormatOutput(os.Stdout, allHosts, elapsed, format); err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "Error formatting output: %v\n", err)
-=======
+	}
+}
+
 // CheckTCP scans the given subnets for active hosts using TCP connections
 // ports: list of TCP ports to probe
 // timeout: connection timeout per port
@@ -110,12 +107,6 @@ func CheckTCP(subnets, excludes []string, isVerbose bool, ports []int, timeout t
 		allHosts = append(allHosts, hosts...)
 	}
 
-	type tcpResult struct {
-		index     int
-		openPorts []int
-	}
-	resultCh := make(chan tcpResult, len(allHosts))
-
 	for index := range allHosts {
 		checkerGroup.Add(1)
 		semaphore <- struct{}{}
@@ -128,7 +119,6 @@ func CheckTCP(subnets, excludes []string, isVerbose bool, ports []int, timeout t
 			if result.Alive {
 				allHosts[index].isUsed = true
 			}
-			resultCh <- tcpResult{index: index, openPorts: result.OpenPorts}
 
 			if isVerbose {
 				status := "未使用IP"
@@ -145,8 +135,6 @@ func CheckTCP(subnets, excludes []string, isVerbose bool, ports []int, timeout t
 	}
 
 	checkerGroup.Wait()
-	close(resultCh)
-
 	elapsed := time.Since(t)
 	_, _ = fmt.Fprintln(os.Stderr, "TCP扫描完成,耗时", elapsed)
 	fmt.Println("已使用IP：")
@@ -175,6 +163,5 @@ func printIPList(hosts []HostInfo, boolFilter bool) {
 		fmt.Println()
 	} else if position == 1 {
 		fmt.Println("(无)")
->>>>>>> feature/issue-12-tcping
 	}
 }

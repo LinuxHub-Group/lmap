@@ -29,23 +29,30 @@ func GetAllIPsFromCIDR(cidr string, excludes []string) ([]HostInfo, error) {
 		return nil, err
 	}
 
+	ones, bits := ipNet.Mask.Size()
+	hostBits := bits - ones
+	removeNetBroadcast := hostBits >= 2
+
+	networkIP := ip.Mask(ipNet.Mask)
+	broadcastIP := make(net.IP, len(networkIP))
+	for i := range networkIP {
+		broadcastIP[i] = networkIP[i] | ^ipNet.Mask[i]
+	}
+
 	var ips []HostInfo
-	for ip := ip.Mask(ipNet.Mask); ipNet.Contains(ip); inc(ip) {
-		ipStr := ip.String()
+	for cur := dupIP(networkIP); ipNet.Contains(cur); inc(cur) {
+		if removeNetBroadcast && (cur.Equal(networkIP) || cur.Equal(broadcastIP)) {
+			continue
+		}
+		ipStr := cur.String()
 		if !isExcluded(ipStr, excludes) {
 			ips = append(ips, HostInfo{
-				host:   dupIP(ip),
+				host:   dupIP(cur),
 				isUsed: false,
 			})
 		}
 	}
 
-	// For larger networks, remove network and broadcast addresses
-	// For very small networks (like /31, /32), keep all addresses
-	ones, bits := ipNet.Mask.Size()
-	if bits-ones > 2 && len(ips) > 2 {
-		return ips[1 : len(ips)-1], nil // Remove network and broadcast addresses
-	}
 	return ips, nil
 }
 
