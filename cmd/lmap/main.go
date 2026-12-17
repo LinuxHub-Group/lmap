@@ -22,6 +22,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/LinuxHub-Group/lmap/pkg/lmap"
 )
@@ -29,6 +30,15 @@ import (
 func main() {
 	isVerbose := false
 	flag.BoolVar(&isVerbose, "v", false, "详细输出")
+
+	tcpMode := false
+	flag.BoolVar(&tcpMode, "tcp", false, "使用 TCP 连接探测（替代 ICMP Ping）")
+
+	portsStr := ""
+	flag.StringVar(&portsStr, "ports", "", "TCP 探测端口，如 80,443 或 80-100 或 common（默认常用端口）")
+
+	timeoutMs := 1000
+	flag.IntVar(&timeoutMs, "timeout", 1000, "TCP 连接超时时间（毫秒）")
 
 	subnets := multiArg{}
 	flag.Var(&subnets, "subnet", "要扫描的网络段，CIDR格式 (可多次指定)")
@@ -43,7 +53,24 @@ func main() {
 		os.Exit(1)
 	}
 
-	lmap.CheckIP(subnets, excludes, isVerbose)
+	timeout := time.Duration(timeoutMs) * time.Millisecond
+
+	if tcpMode {
+		var ports []int
+		if portsStr == "" || portsStr == "common" {
+			ports = lmap.CommonPorts
+		} else {
+			var err error
+			ports, err = lmap.ParsePorts(portsStr)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "错误: %v\n", err)
+				os.Exit(1)
+			}
+		}
+		lmap.CheckTCP(subnets, excludes, isVerbose, ports, timeout)
+	} else {
+		lmap.CheckIP(subnets, excludes, isVerbose)
+	}
 }
 
 // printUsage prints the usage information for the program
@@ -63,6 +90,9 @@ func printUsage() {
 	fmt.Fprintf(os.Stderr, "  %s -subnet 192.168.1.0/24 -subnet 10.0.0.0/16\n", progName)
 	fmt.Fprintf(os.Stderr, "  %s -subnet 192.168.1.0/24 -exclude 192.168.1.1\n", progName)
 	fmt.Fprintf(os.Stderr, "  %s -subnet 192.168.1.0/24 -exclude 192.168.1.10/32 -v\n", progName)
+	fmt.Fprintf(os.Stderr, "  %s -subnet 192.168.1.0/24 -tcp\n", progName)
+	fmt.Fprintf(os.Stderr, "  %s -subnet 192.168.1.0/24 -tcp -ports 22,80,443\n", progName)
+	fmt.Fprintf(os.Stderr, "  %s -subnet 192.168.1.0/24 -tcp -ports 80-100 -timeout 500\n", progName)
 }
 
 // multiArg implements the flag.Value interface for collecting multiple string values

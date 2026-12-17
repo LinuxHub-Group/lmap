@@ -79,9 +79,70 @@ func CheckIP(subnets, excludes []string, isVerbose bool) {
 	printIPList(allHosts, false)
 }
 
+// CheckTCP scans the given subnets for active hosts using TCP connections
+// ports: list of TCP ports to probe
+// timeout: connection timeout per port
+func CheckTCP(subnets, excludes []string, isVerbose bool, ports []int, timeout time.Duration) {
+	checkerGroup := &sync.WaitGroup{}
+	t := time.Now()
+	semaphore := make(chan struct{}, MAX_CONCURRENT_PINGS)
+
+	var allHosts []HostInfo
+	for _, subnet := range subnets {
+		hosts, err := GetAllIPsFromCIDR(subnet, excludes)
+		if err != nil {
+			_, _ = fmt.Fprintf(os.Stderr, "Error parsing subnet %s: %v\n", subnet, err)
+			continue
+		}
+		allHosts = append(allHosts, hosts...)
+	}
+
+	type tcpResult struct {
+		index     int
+		openPorts []int
+	}
+	resultCh := make(chan tcpResult, len(allHosts))
+
+	for index := range allHosts {
+		checkerGroup.Add(1)
+		semaphore <- struct{}{}
+
+		go func(index int) {
+			defer checkerGroup.Done()
+			defer func() { <-semaphore }()
+
+			result := TCPScan(allHosts[index].host, ports, timeout)
+			if result.Alive {
+				allHosts[index].isUsed = true
+			}
+			resultCh <- tcpResult{index: index, openPorts: result.OpenPorts}
+
+			if isVerbose {
+				status := "未使用IP"
+				if result.Alive {
+					status = "已使用IP"
+				}
+				fmt.Printf("%s：%s", status, allHosts[index].host.String())
+				if result.Alive && len(result.OpenPorts) > 0 {
+					fmt.Printf(" (开放端口: %v)", result.OpenPorts)
+				}
+				fmt.Println()
+			}
+		}(index)
+	}
+
+	checkerGroup.Wait()
+	close(resultCh)
+
+	elapsed := time.Since(t)
+	_, _ = fmt.Fprintln(os.Stderr, "TCP扫描完成,耗时", elapsed)
+	fmt.Println("已使用IP：")
+	printIPList(allHosts, true)
+	fmt.Println("未使用IP：")
+	printIPList(allHosts, false)
+}
+
 // printIPList prints the list of IPs based on the filter
-// hosts: list of HostInfo to print
-// boolFilter: if true, print used IPs; if false, print unused IPs
 func printIPList(hosts []HostInfo, boolFilter bool) {
 	position := 1
 
@@ -97,11 +158,9 @@ func printIPList(hosts []HostInfo, boolFilter bool) {
 		}
 	}
 
-	// Only add a newline if we've printed something and it didn't end with a newline
 	if position > 1 && (position-1)%OUTPUT_IP_PER_LINE != 0 {
 		fmt.Println()
 	} else if position == 1 {
-		// No IPs to print
 		fmt.Println("(无)")
 	}
 }
