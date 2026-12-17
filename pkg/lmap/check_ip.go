@@ -34,11 +34,12 @@ const (
 // subnets: list of CIDR notation networks to scan
 // excludes: list of IPs or subnets to exclude from scanning
 // isVerbose: if true, print detailed information during scanning
-func CheckIP(subnets, excludes []string, isVerbose bool) {
+// format: output format (text, csv, json, yaml)
+// outputFile: optional file path to write results to (empty = stdout only)
+func CheckIP(subnets, excludes []string, isVerbose bool, format OutputFormat, outputFile string) {
 	checkerGroup := &sync.WaitGroup{}
 	t := time.Now()
 
-	// Use a semaphore to limit concurrent pings
 	semaphore := make(chan struct{}, MAX_CONCURRENT_PINGS)
 
 	var allHosts []HostInfo
@@ -53,11 +54,11 @@ func CheckIP(subnets, excludes []string, isVerbose bool) {
 
 	for index := range allHosts {
 		checkerGroup.Add(1)
-		semaphore <- struct{}{} // Acquire semaphore
+		semaphore <- struct{}{}
 
 		go func(index int) {
 			defer checkerGroup.Done()
-			defer func() { <-semaphore }() // Release semaphore
+			defer func() { <-semaphore }()
 
 			allHosts[index].isUsed = Ping(allHosts[index].host)
 			if isVerbose {
@@ -73,35 +74,16 @@ func CheckIP(subnets, excludes []string, isVerbose bool) {
 	checkerGroup.Wait()
 	elapsed := time.Since(t)
 	_, _ = fmt.Fprintln(os.Stderr, "IP扫描完成,耗时", elapsed)
-	fmt.Println("已使用IP：")
-	printIPList(allHosts, true)
-	fmt.Println("未使用IP：")
-	printIPList(allHosts, false)
-}
 
-// printIPList prints the list of IPs based on the filter
-// hosts: list of HostInfo to print
-// boolFilter: if true, print used IPs; if false, print unused IPs
-func printIPList(hosts []HostInfo, boolFilter bool) {
-	position := 1
-
-	for _, hostInfo := range hosts {
-		if boolFilter == hostInfo.isUsed {
-			fmt.Print(hostInfo.host.String())
-			if position%OUTPUT_IP_PER_LINE == 0 {
-				fmt.Println()
-			} else {
-				fmt.Print(", ")
-			}
-			position++
+	if outputFile != "" {
+		if err := WriteOutputFile(outputFile, allHosts, elapsed, format); err != nil {
+			_, _ = fmt.Fprintf(os.Stderr, "Error writing output file: %v\n", err)
+		} else {
+			_, _ = fmt.Fprintf(os.Stderr, "结果已写入: %s\n", outputFile)
 		}
 	}
 
-	// Only add a newline if we've printed something and it didn't end with a newline
-	if position > 1 && (position-1)%OUTPUT_IP_PER_LINE != 0 {
-		fmt.Println()
-	} else if position == 1 {
-		// No IPs to print
-		fmt.Println("(无)")
+	if err := FormatOutput(os.Stdout, allHosts, elapsed, format); err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "Error formatting output: %v\n", err)
 	}
 }

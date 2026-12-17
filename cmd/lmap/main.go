@@ -30,6 +30,12 @@ func main() {
 	isVerbose := false
 	flag.BoolVar(&isVerbose, "v", false, "详细输出")
 
+	formatStr := "text"
+	flag.StringVar(&formatStr, "format", "text", "输出格式: text, csv, json, yaml")
+
+	outputFile := ""
+	flag.StringVar(&outputFile, "output", "", "将结果写入文件 (配合 -format 使用)")
+
 	subnets := multiArg{}
 	flag.Var(&subnets, "subnet", "要扫描的网络段，CIDR格式 (可多次指定)")
 
@@ -43,7 +49,13 @@ func main() {
 		os.Exit(1)
 	}
 
-	lmap.CheckIP(subnets, excludes, isVerbose)
+	format, err := lmap.ParseOutputFormat(formatStr)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "错误: %v\n", err)
+		os.Exit(1)
+	}
+
+	lmap.CheckIP(subnets, excludes, isVerbose, format, outputFile)
 }
 
 // printUsage prints the usage information for the program
@@ -63,6 +75,8 @@ func printUsage() {
 	fmt.Fprintf(os.Stderr, "  %s -subnet 192.168.1.0/24 -subnet 10.0.0.0/16\n", progName)
 	fmt.Fprintf(os.Stderr, "  %s -subnet 192.168.1.0/24 -exclude 192.168.1.1\n", progName)
 	fmt.Fprintf(os.Stderr, "  %s -subnet 192.168.1.0/24 -exclude 192.168.1.10/32 -v\n", progName)
+	fmt.Fprintf(os.Stderr, "  %s -subnet 192.168.1.0/24 -format json\n", progName)
+	fmt.Fprintf(os.Stderr, "  %s -subnet 192.168.1.0/24 -format csv -output result.csv\n", progName)
 }
 
 // multiArg implements the flag.Value interface for collecting multiple string values
